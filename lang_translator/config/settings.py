@@ -6,6 +6,7 @@ pydantic-settings를 사용하여 타입 안전한 설정 관리를 제공합니
 """
 
 import logging
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -22,8 +23,8 @@ class Settings(BaseSettings):
     모든 설정은 LANG_TRANSLATOR_ 접두사를 사용합니다.
 
     예시:
-        LANG_TRANSLATOR_OLLAMA_HOST=http://localhost:11434
-        LANG_TRANSLATOR_MODEL_NAME=qwen2.5:7b-instruct-q4_K_M
+        LANG_TRANSLATOR_GGUF_MODEL_PATH=C:/models/qwen2.5-7b-instruct-q4_k_m.gguf
+        LANG_TRANSLATOR_N_CTX=4096
     """
 
     model_config = SettingsConfigDict(
@@ -34,21 +35,52 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Ollama 서버 설정
-    ollama_host: str = Field(
-        default="http://localhost:11434",
-        description="Ollama 서버 주소",
+    # GGUF 모델 설정
+    gguf_model_path: Path | None = Field(
+        default=None,
+        description="GGUF 모델 파일 경로",
     )
     model_name: str = Field(
-        default="qwen2.5:7b-instruct-q4_K_M",
-        description="번역에 사용할 LLM 모델명",
+        default="gguf-model",
+        description="모델 식별자 (로깅/표시용)",
+    )
+    n_ctx: int = Field(
+        default=4096,
+        ge=512,
+        le=32768,
+        description="컨텍스트 윈도우 크기",
+    )
+    n_threads: int = Field(
+        default=0,
+        ge=0,
+        le=64,
+        description="CPU 스레드 수 (0이면 자동 감지)",
     )
     request_timeout: float = Field(
         default=120.0,
         ge=10.0,
         le=600.0,
-        description="Ollama API 요청 타임아웃 (초)",
+        description="모델 생성 타임아웃 (초)",
     )
+
+    @field_validator("n_threads", mode="before")
+    @classmethod
+    def validate_n_threads(cls, v: int) -> int:
+        """n_threads 검증 및 자동 감지"""
+        if v == 0:
+            # 자동 감지: CPU 코어 수의 절반 사용 (최소 1, 최대 8)
+            cpu_count = os.cpu_count() or 4
+            return max(1, min(cpu_count // 2, 8))
+        return v
+
+    @field_validator("gguf_model_path", mode="before")
+    @classmethod
+    def validate_model_path(cls, v: str | Path | None) -> Path | None:
+        """모델 경로 검증"""
+        if v is None:
+            return None
+        path = Path(v) if isinstance(v, str) else v
+        return path
 
     # 번역 설정
     chunk_size: int = Field(
@@ -105,14 +137,6 @@ class Settings(BaseSettings):
         default=None,
         description="로그 파일 경로 (None이면 콘솔만 출력)",
     )
-
-    @field_validator("ollama_host")
-    @classmethod
-    def validate_ollama_host(cls, v: str) -> str:
-        """Ollama 호스트 URL 검증"""
-        if not v.startswith(("http://", "https://")):
-            raise ValueError("ollama_host는 http:// 또는 https://로 시작해야 합니다")
-        return v.rstrip("/")
 
     def get_max_file_size_bytes(self) -> int:
         """최대 파일 크기를 바이트 단위로 반환"""

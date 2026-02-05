@@ -113,7 +113,7 @@ class MainWindow(QMainWindow):
         self._setup_menu()
         self._setup_toolbar()
         self._setup_shortcuts()
-        self._check_ollama_connection()
+        self._check_llm_connection()
 
     def _setup_ui(self) -> None:
         """UI 구성"""
@@ -237,22 +237,22 @@ class MainWindow(QMainWindow):
         esc_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
         esc_shortcut.activated.connect(self._on_cancel)
 
-    def _check_ollama_connection(self) -> None:
-        """Ollama 연결 상태 확인"""
+    def _check_llm_connection(self) -> None:
+        """LLM 모델 로드 상태 확인"""
         try:
             pipeline = TranslationPipeline()
-            if pipeline.check_ollama_connection():
+            if pipeline.check_llm_connection():
                 if pipeline.check_model_available():
-                    self._status_bar.showMessage("Ollama 연결됨 - 준비 완료")
+                    self._status_bar.showMessage("GGUF 모델 로드됨 - 준비 완료")
                 else:
                     self._status_bar.showMessage(
-                        f"경고: 모델 '{self._settings.model_name}'을(를) 찾을 수 없습니다"
+                        f"경고: 모델 파일을 찾을 수 없습니다"
                     )
             else:
-                self._status_bar.showMessage("경고: Ollama 서버에 연결할 수 없습니다")
+                self._status_bar.showMessage("경고: GGUF 모델을 로드할 수 없습니다")
         except Exception as e:
-            logger.warning("Ollama 연결 확인 실패: %s", e)
-            self._status_bar.showMessage("경고: Ollama 연결 확인 실패")
+            logger.warning("LLM 모델 로드 확인 실패: %s", e)
+            self._status_bar.showMessage("경고: LLM 모델 로드 확인 실패")
 
     def _on_open_file(self) -> None:
         """파일 열기 다이얼로그"""
@@ -428,7 +428,7 @@ class MainWindow(QMainWindow):
             self,
             "Lang Translator 정보",
             """<h2>Lang Translator</h2>
-            <p>버전: 0.1.0</p>
+            <p>버전: 0.2.0</p>
             <p>로컬 LLM을 사용한 PDF 번역 애플리케이션</p>
             <p>영어 PDF를 한국어로 번역합니다.</p>
             <hr>
@@ -436,7 +436,7 @@ class MainWindow(QMainWindow):
             <ul>
                 <li>PyQt6 - 데스크톱 UI</li>
                 <li>PyMuPDF - PDF 처리</li>
-                <li>Ollama - 로컬 LLM</li>
+                <li>llama-cpp-python - GGUF 모델</li>
             </ul>
             """,
         )

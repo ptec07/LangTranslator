@@ -25,8 +25,8 @@ def main() -> int:
     settings.setup_logging()
 
     logger.info("Lang Translator 시작")
-    logger.info("Ollama 서버: %s", settings.ollama_host)
-    logger.info("사용 모델: %s", settings.model_name)
+    logger.info("GGUF 모델 경로: %s", settings.gguf_model_path)
+    logger.info("모델 식별자: %s", settings.model_name)
 
     try:
         # PyQt6 애플리케이션 시작
@@ -36,7 +36,7 @@ def main() -> int:
 
         app = QApplication(sys.argv)
         app.setApplicationName("Lang Translator")
-        app.setApplicationVersion("0.1.0")
+        app.setApplicationVersion("0.2.0")
         app.setOrganizationName("LangTranslator")
 
         # 메인 윈도우 생성 및 표시

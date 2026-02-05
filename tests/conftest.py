@@ -21,11 +21,15 @@ def temp_dir():
 
 
 @pytest.fixture
-def test_settings():
+def test_settings(temp_dir):
     """테스트용 Settings 픽스처"""
+    # 테스트용 더미 모델 경로 (실제로 존재하지 않아도 됨 - mock 사용)
+    dummy_model_path = temp_dir / "dummy.gguf"
     return Settings(
-        ollama_host="http://localhost:11434",
+        gguf_model_path=dummy_model_path,
         model_name="test-model",
+        n_ctx=2048,
+        n_threads=2,
         chunk_size=500,
         temperature=0.3,
         max_retries=2,
@@ -59,8 +63,8 @@ def sample_pages():
 
 
 @pytest.fixture
-def mock_ollama_client():
-    """Ollama 클라이언트 모킹"""
+def mock_gguf_client():
+    """GGUF 클라이언트 모킹"""
     mock = MagicMock()
     mock.is_connected.return_value = True
     mock.is_model_available.return_value = True
@@ -83,6 +87,13 @@ def mock_ollama_client():
     mock.translate_async = async_mock
 
     return mock
+
+
+# 하위 호환성을 위한 별칭
+@pytest.fixture
+def mock_ollama_client(mock_gguf_client):
+    """하위 호환성을 위한 별칭 픽스처"""
+    return mock_gguf_client
 
 
 @pytest.fixture

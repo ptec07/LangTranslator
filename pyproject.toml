@@ -8,7 +8,7 @@ authors = [
 ]
 readme = "README.md"
 license = { text = "MIT" }
-keywords = ["pdf", "translation", "llm", "ollama", "korean"]
+keywords = ["pdf", "translation", "llm", "gguf", "llama-cpp", "korean"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: End Users/Desktop",
@@ -23,7 +23,7 @@ classifiers = [
 dependencies = [
     "PyMuPDF>=1.26.7",
     "PyQt6>=6.10.2",
-    "ollama>=0.6.1",
+    "llama-cpp-python>=0.3.0",
     "pydantic>=2.9.0",
     "pydantic-settings>=2.5.0",
 ]
@@ -92,7 +92,7 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = [
     "fitz.*",
-    "ollama.*",
+    "llama_cpp.*",
     "PyQt6.*",
 ]
 ignore_missing_imports = true

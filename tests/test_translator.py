@@ -16,6 +16,7 @@ from lang_translator.core.translator import (
     TranslationResult,
     TranslationStatus,
 )
+from lang_translator.llm.gguf_client import GGUFConnectionError
 
 
 class TestTranslationStatus:
@@ -135,23 +136,32 @@ class TestTranslationPipeline:
 
     def test_init(self, test_settings):
         """파이프라인 초기화"""
-        with patch("lang_translator.core.translator.OllamaClient"):
+        with patch("lang_translator.core.translator.GGUFClient"):
             with patch("lang_translator.core.translator.PDFExtractor"):
                 pipeline = TranslationPipeline(settings=test_settings)
                 assert pipeline is not None
 
-    def test_check_ollama_connection(self, test_settings, mock_ollama_client):
-        """Ollama 연결 확인"""
-        with patch("lang_translator.core.translator.OllamaClient") as mock_cls:
-            mock_cls.return_value = mock_ollama_client
+    def test_check_llm_connection(self, test_settings, mock_gguf_client):
+        """LLM 모델 로드 확인"""
+        with patch("lang_translator.core.translator.GGUFClient") as mock_cls:
+            mock_cls.return_value = mock_gguf_client
 
             pipeline = TranslationPipeline(settings=test_settings)
+            assert pipeline.check_llm_connection() is True
+
+    def test_check_ollama_connection_alias(self, test_settings, mock_gguf_client):
+        """하위 호환성 별칭 확인"""
+        with patch("lang_translator.core.translator.GGUFClient") as mock_cls:
+            mock_cls.return_value = mock_gguf_client
+
+            pipeline = TranslationPipeline(settings=test_settings)
+            # check_ollama_connection은 check_llm_connection의 별칭
             assert pipeline.check_ollama_connection() is True
 
-    def test_check_model_available(self, test_settings, mock_ollama_client):
+    def test_check_model_available(self, test_settings, mock_gguf_client):
         """모델 가용성 확인"""
-        with patch("lang_translator.core.translator.OllamaClient") as mock_cls:
-            mock_cls.return_value = mock_ollama_client
+        with patch("lang_translator.core.translator.GGUFClient") as mock_cls:
+            mock_cls.return_value = mock_gguf_client
 
             pipeline = TranslationPipeline(settings=test_settings)
             assert pipeline.check_model_available() is True
@@ -169,7 +179,7 @@ class TestTranslationPipeline:
         doc.save(pdf_path)
         doc.close()
 
-        with patch("lang_translator.core.translator.OllamaClient"):
+        with patch("lang_translator.core.translator.GGUFClient"):
             pipeline = TranslationPipeline(settings=test_settings)
             result = await pipeline.translate_pdf(pdf_path)
 
@@ -178,7 +188,7 @@ class TestTranslationPipeline:
 
     @pytest.mark.asyncio
     async def test_translate_pdf_with_callback(
-        self, sample_pdf_path, test_settings, mock_ollama_client
+        self, sample_pdf_path, test_settings, mock_gguf_client
     ):
         """콜백과 함께 PDF 번역"""
         progress_updates = []
@@ -186,15 +196,15 @@ class TestTranslationPipeline:
         def callback(progress: TranslationProgress):
             progress_updates.append(progress)
 
-        with patch("lang_translator.core.translator.OllamaClient") as mock_cls:
-            mock_ollama_client.translate_async = AsyncMock(
+        with patch("lang_translator.core.translator.GGUFClient") as mock_cls:
+            mock_gguf_client.translate_async = AsyncMock(
                 return_value=MagicMock(
                     original_text="test",
                     translated_text="테스트",
                     model="test-model",
                 )
             )
-            mock_cls.return_value = mock_ollama_client
+            mock_cls.return_value = mock_gguf_client
 
             pipeline = TranslationPipeline(settings=test_settings)
             result = await pipeline.translate_pdf(
@@ -211,14 +221,14 @@ class TestTranslationPipeline:
 
     @pytest.mark.asyncio
     async def test_translate_pdf_cancelled(
-        self, sample_pdf_path, test_settings, mock_ollama_client
+        self, sample_pdf_path, test_settings, mock_gguf_client
     ):
         """번역 취소"""
         token = CancellationToken()
         token.cancel()  # 즉시 취소
 
-        with patch("lang_translator.core.translator.OllamaClient") as mock_cls:
-            mock_cls.return_value = mock_ollama_client
+        with patch("lang_translator.core.translator.GGUFClient") as mock_cls:
+            mock_cls.return_value = mock_gguf_client
 
             pipeline = TranslationPipeline(settings=test_settings)
             result = await pipeline.translate_pdf(
@@ -231,18 +241,18 @@ class TestTranslationPipeline:
 
     @pytest.mark.asyncio
     async def test_translate_pdf_success(
-        self, sample_pdf_path, test_settings, mock_ollama_client
+        self, sample_pdf_path, test_settings, mock_gguf_client
     ):
         """번역 성공"""
-        with patch("lang_translator.core.translator.OllamaClient") as mock_cls:
-            mock_ollama_client.translate_async = AsyncMock(
+        with patch("lang_translator.core.translator.GGUFClient") as mock_cls:
+            mock_gguf_client.translate_async = AsyncMock(
                 return_value=MagicMock(
                     original_text="test",
                     translated_text="테스트",
                     model="test-model",
                 )
             )
-            mock_cls.return_value = mock_ollama_client
+            mock_cls.return_value = mock_gguf_client
 
             pipeline = TranslationPipeline(settings=test_settings)
             result = await pipeline.translate_pdf(sample_pdf_path)
@@ -252,15 +262,13 @@ class TestTranslationPipeline:
             assert len(result.translated_pages) == result.pages_count
 
     @pytest.mark.asyncio
-    async def test_translate_with_retry(self, test_settings, mock_ollama_client):
+    async def test_translate_with_retry(self, test_settings, mock_gguf_client):
         """재시도 로직 테스트"""
-        from lang_translator.llm.ollama_client import OllamaConnectionError
-
         # 처음 2번 실패, 3번째 성공
-        mock_ollama_client.translate_async = AsyncMock(
+        mock_gguf_client.translate_async = AsyncMock(
             side_effect=[
-                OllamaConnectionError("Retry 1"),
-                OllamaConnectionError("Retry 2"),
+                GGUFConnectionError("Retry 1"),
+                GGUFConnectionError("Retry 2"),
                 MagicMock(
                     original_text="test",
                     translated_text="테스트",
@@ -269,20 +277,20 @@ class TestTranslationPipeline:
             ]
         )
 
-        with patch("lang_translator.core.translator.OllamaClient") as mock_cls:
-            mock_cls.return_value = mock_ollama_client
+        with patch("lang_translator.core.translator.GGUFClient") as mock_cls:
+            mock_cls.return_value = mock_gguf_client
 
             pipeline = TranslationPipeline(settings=test_settings)
             result = await pipeline._translate_with_retry("test")
 
             assert result == "테스트"
-            assert mock_ollama_client.translate_async.call_count == 3
+            assert mock_gguf_client.translate_async.call_count == 3
 
     def test_merge_chunks_to_pages(self, test_settings):
         """청크를 페이지로 병합"""
         from lang_translator.core.chunker import TextChunk
 
-        with patch("lang_translator.core.translator.OllamaClient"):
+        with patch("lang_translator.core.translator.GGUFClient"):
             pipeline = TranslationPipeline(settings=test_settings)
 
             chunks = [
@@ -304,7 +312,7 @@ class TestTranslationPipeline:
 
     def test_cancelled_result(self, test_settings):
         """취소 결과 생성"""
-        with patch("lang_translator.core.translator.OllamaClient"):
+        with patch("lang_translator.core.translator.GGUFClient"):
             pipeline = TranslationPipeline(settings=test_settings)
 
             result = pipeline._cancelled_result()
@@ -314,7 +322,7 @@ class TestTranslationPipeline:
 
     def test_cancelled_result_with_partial(self, test_settings):
         """부분 결과 포함 취소"""
-        with patch("lang_translator.core.translator.OllamaClient"):
+        with patch("lang_translator.core.translator.GGUFClient"):
             pipeline = TranslationPipeline(settings=test_settings)
 
             partial = ["페이지 1", "페이지 2"]

@@ -14,7 +14,7 @@ from typing import Callable
 
 from lang_translator.config.settings import Settings, get_settings
 from lang_translator.core.chunker import TextChunk, TextChunker
-from lang_translator.llm.ollama_client import OllamaClient, OllamaError
+from lang_translator.llm.gguf_client import GGUFClient, GGUFError
 from lang_translator.pdf.extractor import PDFExtractor, PageContent
 
 logger = logging.getLogger(__name__)
@@ -124,7 +124,7 @@ class TranslationPipeline:
     def __init__(
         self,
         settings: Settings | None = None,
-        ollama_client: OllamaClient | None = None,
+        llm_client: GGUFClient | None = None,
         extractor: PDFExtractor | None = None,
         chunker: TextChunker | None = None,
     ) -> None:
@@ -133,12 +133,12 @@ class TranslationPipeline:
 
         Args:
             settings: 설정 인스턴스
-            ollama_client: Ollama 클라이언트 (DI용)
+            llm_client: GGUF LLM 클라이언트 (DI용)
             extractor: PDF 추출기 (DI용)
             chunker: 텍스트 청커 (DI용)
         """
         self._settings = settings or get_settings()
-        self._client = ollama_client or OllamaClient(self._settings)
+        self._client = llm_client or GGUFClient(self._settings)
         self._extractor = extractor or PDFExtractor(self._settings)
         self._chunker = chunker or TextChunker(settings=self._settings)
 
@@ -302,8 +302,8 @@ class TranslationPipeline:
                 chunks_count=total_chunks,
             )
 
-        except OllamaError as e:
-            logger.error("Ollama 오류: %s", e)
+        except GGUFError as e:
+            logger.error("GGUF 모델 오류: %s", e)
             self._report_progress(
                 progress_callback,
                 TranslationProgress(
@@ -335,7 +335,7 @@ class TranslationPipeline:
             try:
                 result = await self._client.translate_async(text)
                 return result.translated_text
-            except OllamaError as e:
+            except GGUFError as e:
                 last_error = e
                 logger.warning(
                     "번역 실패 (시도 %d/%d): %s",
@@ -346,7 +346,7 @@ class TranslationPipeline:
                 if attempt < max_retries - 1:
                     await asyncio.sleep(1.0 * (attempt + 1))  # 백오프
 
-        raise last_error or OllamaError("번역 실패")
+        raise last_error or GGUFError("번역 실패")
 
     def _merge_chunks_to_pages(
         self,
@@ -382,9 +382,12 @@ class TranslationPipeline:
             error_message="사용자가 번역을 취소했습니다.",
         )
 
-    def check_ollama_connection(self) -> bool:
-        """Ollama 연결 상태 확인"""
+    def check_llm_connection(self) -> bool:
+        """LLM 모델 로드 상태 확인"""
         return self._client.is_connected()
+
+    # 하위 호환성을 위한 별칭
+    check_ollama_connection = check_llm_connection
 
     def check_model_available(self) -> bool:
         """번역 모델 사용 가능 여부 확인"""

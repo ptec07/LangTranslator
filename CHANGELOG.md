@@ -7,6 +7,46 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-02-05
+
+### Changed
+
+#### LLM 백엔드 변경: Ollama -> llama-cpp-python
+
+- **의존성 변경**: `ollama` 패키지를 `llama-cpp-python`으로 교체
+- **직접 GGUF 로딩**: Ollama 서버 없이 GGUF 모델 파일을 직접 로드
+- **설정 변경**:
+  - 삭제: `OLLAMA_HOST` 환경 변수
+  - 추가: `GGUF_MODEL_PATH` - GGUF 모델 파일 경로 (필수)
+  - 추가: `N_CTX` - 컨텍스트 윈도우 크기 (기본: 4096)
+  - 추가: `N_THREADS` - CPU 스레드 수 (기본: 자동 감지)
+- **API 호환성 유지**: `translate()`, `translate_async()` 등 동일 인터페이스 유지
+
+### Migration Guide
+
+Ollama에서 llama-cpp-python으로 마이그레이션하려면:
+
+1. GGUF 모델 파일을 다운로드합니다:
+   ```bash
+   huggingface-cli download Qwen/Qwen2.5-7B-Instruct-GGUF qwen2.5-7b-instruct-q4_k_m.gguf --local-dir C:\models
+   ```
+
+2. 환경 변수를 업데이트합니다:
+   ```bash
+   # 기존 (삭제)
+   # LANG_TRANSLATOR_OLLAMA_HOST=http://localhost:11434
+
+   # 신규 (추가)
+   LANG_TRANSLATOR_GGUF_MODEL_PATH=C:/models/qwen2.5-7b-instruct-q4_k_m.gguf
+   ```
+
+3. 의존성을 업데이트합니다:
+   ```bash
+   uv sync
+   # 또는
+   pip install -e .
+   ```
+
 ## [0.1.0] - 2026-02-05
 
 SPEC-TRANSLATE-001 구현을 완료한 초기 릴리스입니다.
@@ -132,7 +172,7 @@ lang_translator/
 
 - PyMuPDF (fitz) >= 1.26.7
 - PyQt6 >= 6.10.2
-- ollama >= 0.6.1
+- llama-cpp-python >= 0.3.0
 - pydantic >= 2.9.0
 - pydantic-settings >= 2.5.0
 

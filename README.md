@@ -5,6 +5,7 @@ PDF 번역 데스크톱 애플리케이션 - 로컬 LLM 기반 영한 번역기
 ## 개요
 
 Lang Translator는 영어 PDF 문서를 한국어로 번역하는 데스크톱 애플리케이션입니다.
+llama-cpp-python을 사용하여 GGUF 형식의 로컬 LLM 모델을 직접 로드합니다.
 모든 번역이 로컬에서 수행되어 프라이버시를 보장합니다.
 
 ### 주요 기능
@@ -18,18 +19,29 @@ Lang Translator는 영어 PDF 문서를 한국어로 번역하는 데스크톱 �
 
 - **운영체제**: Windows 10/11
 - **Python**: 3.11 이상, 3.14 미만
-- **RAM**: 8GB 이상 (32GB 권장)
-- **Ollama**: 로컬 설치 필수
+- **RAM**: 16GB 이상 (32GB 권장)
+- **저장 공간**: GGUF 모델 파일 저장용 5GB 이상
 
 ## 설치
 
-### 1. Ollama 설치
+### 1. GGUF 모델 다운로드
 
-[Ollama 공식 사이트](https://ollama.ai)에서 Ollama를 설치합니다.
+HuggingFace에서 GGUF 형식의 모델을 다운로드합니다.
+
+**권장 모델**: Qwen2.5-7B-Instruct (Q4_K_M 양자화)
 
 ```bash
-# 번역 모델 다운로드
-ollama pull qwen2.5:7b-instruct-q4_K_M
+# HuggingFace에서 직접 다운로드
+# https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF
+
+# 예시 경로: C:\models\qwen2.5-7b-instruct-q4_k_m.gguf
+```
+
+또는 huggingface-cli를 사용하여 다운로드:
+
+```bash
+pip install huggingface_hub
+huggingface-cli download Qwen/Qwen2.5-7B-Instruct-GGUF qwen2.5-7b-instruct-q4_k_m.gguf --local-dir C:\models
 ```
 
 ### 2. 프로젝트 설치
@@ -82,9 +94,13 @@ lang-translator
 환경 변수 또는 `.env` 파일을 통해 설정을 변경할 수 있습니다.
 
 ```bash
-# .env 파일 예시
-LANG_TRANSLATOR_OLLAMA_HOST=http://localhost:11434
-LANG_TRANSLATOR_MODEL_NAME=qwen2.5:7b-instruct-q4_K_M
+# .env 파일 예시 (필수)
+LANG_TRANSLATOR_GGUF_MODEL_PATH=C:/models/qwen2.5-7b-instruct-q4_k_m.gguf
+
+# .env 파일 예시 (선택)
+LANG_TRANSLATOR_MODEL_NAME=qwen2.5-7b
+LANG_TRANSLATOR_N_CTX=4096
+LANG_TRANSLATOR_N_THREADS=4
 LANG_TRANSLATOR_CHUNK_SIZE=2000
 LANG_TRANSLATOR_TEMPERATURE=0.3
 LANG_TRANSLATOR_MAX_FILE_SIZE_MB=100
@@ -96,8 +112,10 @@ LANG_TRANSLATOR_LOG_LEVEL=INFO
 
 | 환경 변수 | 기본값 | 설명 |
 |-----------|--------|------|
-| `OLLAMA_HOST` | `http://localhost:11434` | Ollama 서버 주소 |
-| `MODEL_NAME` | `qwen2.5:7b-instruct-q4_K_M` | 번역 모델명 |
+| `GGUF_MODEL_PATH` | (필수) | GGUF 모델 파일 경로 |
+| `MODEL_NAME` | `gguf-model` | 모델 식별자 (로깅용) |
+| `N_CTX` | `4096` | 컨텍스트 윈도우 크기 |
+| `N_THREADS` | `0` (자동 감지) | CPU 스레드 수 |
 | `CHUNK_SIZE` | `2000` | 텍스트 청크 크기 |
 | `TEMPERATURE` | `0.3` | LLM 온도 (낮을수록 일관성 높음) |
 | `MAX_FILE_SIZE_MB` | `100` | 최대 파일 크기 (MB) |
@@ -146,7 +164,7 @@ lang_translator/
 │   └── translator.py    # 번역 파이프라인
 ├── llm/
 │   ├── __init__.py
-│   └── ollama_client.py # Ollama API 클라이언트
+│   └── gguf_client.py   # GGUF 모델 클라이언트
 ├── pdf/
 │   ├── __init__.py
 │   ├── extractor.py     # PDF 텍스트 추출
@@ -174,7 +192,7 @@ tests/
 
 - **UI**: PyQt6
 - **PDF**: PyMuPDF (fitz)
-- **LLM**: Ollama + Qwen2.5
+- **LLM**: llama-cpp-python + GGUF 모델 (Qwen2.5 권장)
 - **설정**: pydantic-settings
 - **테스트**: pytest, pytest-qt, pytest-asyncio
 
